@@ -13,7 +13,8 @@ const ptt = {
   state: {},
   msg: { PostMessage () {} },
   match: pattern => screen.split('\n').map(row => pattern.exec(row)).find(Boolean),
-  insertText: text => inputs.push(text)
+  insertText: text => inputs.push(text),
+  live: { quit: () => inputs.push('q') }
 }
 ptt.autoCommand = sandbox.PttAutoCommand.call(ptt)
 
@@ -51,7 +52,7 @@ assert.deepStrictEqual(inputs, ['n\n'], 'Decline live mode instead of letting la
 inputs.length = 0
 screen = ' 實況中 01:23 [+4] '
 assert.strictEqual(ptt.autoCommand.runAutoCommand(), true)
-assert.deepStrictEqual(inputs, ['q'], 'Leave live mode, which ignores other keys')
+assert.deepStrictEqual(inputs, ['', 'q'], 'Leave live mode, which ignores other keys')
 
 // Reported screen: "Sqr" reached an article, where S now selects a board.
 inputs.length = 0

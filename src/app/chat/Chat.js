@@ -209,6 +209,7 @@ export default {
 
     this.activeChat = 0
     this.nextUpdateTime = Date.now() + 5 * 365 * 24 * 60 * 60 * 1000
+    this.isLive = false
   },
   mounted () {
     if (showAllLog) console.log('Chat mounted')
@@ -221,15 +222,21 @@ export default {
         this.$nextTick(() => this.scrollToChat())
       }
     }
+    // 實況模式中由 PTT 即時送出新推文，離開後盡快補讀
+    this.msg.liveState = data => {
+      this.isLive = data.active
+      if (!data.active) this.nextUpdateTime = Math.min(this.nextUpdateTime, Date.now() + 500)
+    }
     // 定時抓新聊天
     this.intervalChat = window.setInterval(() => {
-      if (this.isStream && this.pttState > 0 && Date.now() > this.nextUpdateTime) {
+      const due = this.isLive ? this.setNewComment !== '' : Date.now() > this.nextUpdateTime
+      if (this.isStream && this.pttState > 0 && due) {
         this.nextUpdateTime = Date.now() + 60 * 1000
         if (showAllLog) console.log('定時抓新聊天', this.nextUpdateTime)
         if (this.setNewComment !== '') {
           this.msg.PostMessage('setNewcomment', this.setNewComment)
           this.$store.dispatch('setNewcomment', '')
-        } else this.msg.PostMessage('getCommentByAnySearch', { key: this.post.key, board: this.post.board, startLine: this.post.lastEndLine, background: true })
+        } else this.msg.PostMessage('getCommentByAnySearch', { key: this.post.key, board: this.post.board, startLine: this.post.lastEndLine, background: true, live: true })
       }
     }, 340)
     // 定時滾動

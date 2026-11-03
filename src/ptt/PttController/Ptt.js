@@ -6,6 +6,7 @@ import { PttFrame } from './PttFrame.js'
 import { PttCheckState, checkPttAlive } from './PttCheckState.js'
 import { PttCommand } from './PttCommand.js'
 import { PttRandomInsert } from './PttRandomInsert.js'
+import { PttLive } from './PttLive.js'
 import PostData from '../MessagePosterData/PostData.js'
 import RecieveData from '../MessagePosterData/RecieveData.js'
 import { pasteTerminalText } from '../terminalAdapter.js'
@@ -41,6 +42,9 @@ export function Ptt (msg) {
 
   /** @type {PttCommand} */
   this.command = PttCommand.apply(this)
+
+  /** @type {PttLive} */
+  this.live = PttLive.apply(this)
 
   /** @type {PttRandomInsert} */
   this.randomInsert = PttRandomInsert

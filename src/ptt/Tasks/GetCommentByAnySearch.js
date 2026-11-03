@@ -36,10 +36,14 @@ const GetRecentLineTaskList = [
  * @this {Ptt}
  */
 function recieveComments () {
+  const data = this.recieveData
+  const wantsLive = this.readRequest.wantsLive
+  this.live.reconcile(data, this.readRequest)
   this.endTask()
   this.msg.PostMessage('alert', { type: 2, msg: '文章讀取完成。' })
-  this.msg.PostMessage('newComment', this.recieveData)
-  if (reportMode) console.log(this.recieveData)
+  this.msg.PostMessage('newComment', data)
+  if (reportMode) console.log(data)
+  this.live.tryEnter(data, wantsLive)
 }
 /**
  * @this {Ptt}
@@ -61,19 +65,22 @@ export default function (data) {
   if (!result) return
   let key = result[1]
   if (result.length > 2 && result[2]) key += '\n' + result[2]
-  if (this.postData.board === data.board && this.postData.key === key) {
+  // A moved confirmed line is read again like a new search from the top.
+  const reload = this.live.takeReload(data.board, data.key)
+  if (this.postData.board === data.board && this.postData.key === key && !reload) {
     this.postData.samePost()
   } else {
     this.postData.reset()
     this.postData.board = data.board
     this.postData.key = key
-    if (data.startLine) this.postData.endLine = data.startLine
+    if (data.startLine && !reload) this.postData.endLine = data.startLine
     GotoMain.apply(this)
   }
 
   this.recieveData = new RecieveData()
   this.recieveData.board = data.board
   this.recieveData.key = data.key
+  this.readRequest = { startLine: this.postData.endLine, wantsLive: !!data.live && !data.recent }
   if (data.recent) {
     this.addTask(RunHandler, GetRecentLineTaskList)
   }

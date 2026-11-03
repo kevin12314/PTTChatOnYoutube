@@ -74,6 +74,11 @@ export default function InitApp (
       return Math.max(rectHeight, clientHeight, offsetHeight, 0)
     }
 
+    // Prefer YouTube's main player; other sites have a single video.
+    function findVideoPlayer () {
+      return document.querySelector('#movie_player video.html5-main-video') || document.getElementsByTagName('video')[0] || null
+    }
+
     function getYoutubePlayerResponse () {
       // movie_player.getPlayerResponse() is updated on every video load including SPA navigation.
       // ytInitialPlayerResponse is only set on full page load (server-side), not on SPA navigation.
@@ -178,7 +183,7 @@ export default function InitApp (
         return {
           index: instanceIndex,
           rootmsg: markRaw(messagePoster),
-          player: document.getElementsByTagName('video')[0],
+          player: null,
           playertime: null,
           exist: null,
           customPluginSettingListenerId: 0,
@@ -272,9 +277,12 @@ export default function InitApp (
         appinscount++
         if (shouldInitializeYoutubeHeight) startYoutubeHeightInitialization()
         this.playertime = window.setInterval(() => {
-          if (this.player) {
-            this.$store.dispatch('updateVideoPlayedTime', this.player.currentTime)
-          } else clearInterval(this.playertime)
+          // The video may be created or replaced after the app mounts.
+          if (!this.player || !this.player.isConnected) {
+            const player = findVideoPlayer()
+            this.player = player && markRaw(player)
+          }
+          if (this.player) this.$store.dispatch('updateVideoPlayedTime', this.player.currentTime)
         }, 1000)
         this.exist = window.setInterval(() => {
           const self = document.querySelector('#' + rootIds.rootId + '[ins="' + this.index + '"]')

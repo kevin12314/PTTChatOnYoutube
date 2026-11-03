@@ -18,6 +18,7 @@ const ptt = {
   msg: { PostMessage () {} },
   match: pattern => screen.split('\n').map(row => pattern.exec(row)).find(Boolean),
   clearScreen () {},
+  live: { onUpdate: () => false },
   autoCommand: { runAutoCommand: () => skip },
   command: { execute: () => { executed++ } }
 }

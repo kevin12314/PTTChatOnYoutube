@@ -14,6 +14,8 @@ export function InitPTT (messagePoster) {
     const recognizedFrame = ptt.frame.update()
     // A terminal repaint must not advance handlers before a deferred read.
     if (ptt.articleReadTimer !== null) return
+    // While waiting in live mode no task runs; new comments come from the screen.
+    if (ptt.live.onUpdate()) return
     if (showAllLog) console.log('runAutoCommand()')
     const skipThisFrame = ptt.autoCommand.runAutoCommand()
     if (!skipThisFrame && recognizedFrame) {

@@ -13,7 +13,10 @@ import { FrameState } from './PttState'
  */
 export function PttFrame () {
   return {
+    postedFrame: undefined,
     filters: [
+      // Live mode keeps the article's last page above its own status bar.
+      { reg: / 實況中 \d{2,}:\d{2} \[\+\d+\]/, state: FrameState.live },
       { reg: /請輸入代號，或以 guest 參觀，或以 new 註冊/, state: FrameState.login },
       { reg: /上方為使用者心情點播留言區|【 精華公佈欄 】/, state: FrameState.main },
       { reg: /《.+》看板設定/, state: FrameState.boardInfo },
@@ -31,7 +34,11 @@ export function PttFrame () {
           if (reportMode) console.log('==ptt.state.frame:' + this.state.frame + '->' + filter.state, result)
           this.state.frame = filter.state
           if (this.state.frame > 1) this.state.reconnectTime = 10
-          this.msg.PostMessage('pttState', this.state.frame)
+          // Live mode redraws its clock every second; the app logs each state.
+          if (this.frame.postedFrame !== this.state.frame) {
+            this.frame.postedFrame = this.state.frame
+            this.msg.PostMessage('pttState', this.state.frame)
+          }
           return true
         }
       }

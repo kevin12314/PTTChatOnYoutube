@@ -1,12 +1,21 @@
 import { createPttCommentTime } from '../../pttTime.js'
 
-function getComment (content, commentResult) {
+export const commentReg = /^(→ |推 |噓 )(.+?): (.*)(\d\d)\/(\d\d) (\d\d):(\d\d)/
+
+/**
+ * @param {string} line screen row
+ * @param {Date} postTime article time, which gives comments their year
+ * @returns {object|null} comment
+ */
+export function parseComment (line, postTime) {
+  const commentResult = commentReg.exec(line)
+  if (commentResult == null) return null
   const commentData = {}
   commentData.type = commentResult[1]
   commentData.id = commentResult[2]
-  commentData.content = content
-  commentData.date = createPttCommentTime(this.postData.postTime.getUTCFullYear(), +commentResult[4], +commentResult[5], +commentResult[6], +commentResult[7])
-  if (commentData.date.getTime() - this.postData.postTime.getTime() < -1000 * 60 * 60 * 24 * 360)commentData.date.setUTCFullYear(commentData.date.getUTCFullYear() + 1)
+  commentData.content = commentResult[3].replace(/\s+$/g, '')
+  commentData.date = createPttCommentTime(postTime.getUTCFullYear(), +commentResult[4], +commentResult[5], +commentResult[6], +commentResult[7])
+  if (commentData.date.getTime() - postTime.getTime() < -1000 * 60 * 60 * 24 * 360)commentData.date.setUTCFullYear(commentData.date.getUTCFullYear() + 1)
   return commentData
 }
 
@@ -21,17 +30,16 @@ export default function GetComment () {
   const endLine = +lineResult[2]
   let targetLine = this.postData.endLine - startLine + 1
   if (startLine < 5 && this.postData.haveNormalInsideTitle) targetLine += 1
+  // The first page of a re-read shows the confirmed line just above the target.
+  if (this.readRequest && this.readRequest.anchorOk === undefined && this.live) {
+    this.readRequest.anchorOk = this.live.checkAnchor(this.readRequest.startLine, targetLine)
+  }
   if (showAllLog)console.log('GetComment at', startLine, 'to', endLine, 'endline:', this.postData.endLine, 'targetline:', targetLine)
   const checkedLine = []
   for (let i = targetLine; i < this.state.screen.length; i++) {
     const line = this.state.screen[i]
-    const commentResult = /^(→ |推 |噓 )(.+?): (.*)(\d\d)\/(\d\d) (\d\d):(\d\d)/.exec(line)
-    if (commentResult != null) {
-      let content = commentResult[3]
-      const reg = /\s+$/g
-      content = content.replace(reg, '')
-      // console.log('GetComment', this)
-      const comment = getComment.apply(this, [content, commentResult])
+    const comment = parseComment(line, this.postData.postTime)
+    if (comment != null) {
       this.recieveData.comments.push(comment)
       if (reportMode) checkedLine.push(i)
       // if (reportMode) console.log('GetComment at line', i, content, line)

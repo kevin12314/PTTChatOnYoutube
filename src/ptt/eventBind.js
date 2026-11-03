@@ -2,6 +2,7 @@ import { Login } from './Tasks/Login'
 import GetCommentByAID from './Tasks/GetCommentByAID'
 import GetCommentByAnySearch from './Tasks/GetCommentByAnySearch'
 import SetComment from './Tasks/SetComment'
+import LeaveLive from './Tasks/LeaveLive'
 /**
  * @typedef {import("./PttController/Ptt").Ptt} Ptt
  * @this {Ptt}
@@ -32,7 +33,10 @@ function bindEvent (event, data) {
     }
     return
   }
+  // Live mode already delivers new comments of the article.
+  if (isSearch && data.background && this.live.isActive()) return
   if (isSearch && !data.background) this.pendingSearch = null
   this.lock()
+  if (this.live.isActive()) this.addTask(LeaveLive)
   this.addTask(event, data)
 }

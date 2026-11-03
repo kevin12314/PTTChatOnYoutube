@@ -30,6 +30,7 @@ const sandbox = {
   PttTaskManager: () => ({ reset () {} }),
   PttAutoCommand: () => ({}),
   PttFrame: () => ({}),
+  PttLive: () => ({}),
   PostData: {},
   RecieveData: function () {}
 }

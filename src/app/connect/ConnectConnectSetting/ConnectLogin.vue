@@ -1,6 +1,11 @@
 
 <template>
-  <div class="row mt-3">
+  <!-- A form of its own: browsers group formless inputs page-wide, so the
+       comment box would be offered as the username of this password. -->
+  <form
+    class="row mt-3"
+    @submit.prevent
+  >
     <div class="col-5">
       <label for="PTTid">PTT IDD</label>
       <input
@@ -9,7 +14,7 @@
         type="text"
         class="form-control"
         placeholder="PTT ID"
-        autocomplete="off"
+        autocomplete="username"
         @keyup.13="login"
       >
     </div>
@@ -21,7 +26,7 @@
         type="password"
         class="form-control"
         placeholder="PTT密碼"
-        autocomplete="off"
+        autocomplete="current-password"
         @keyup.13="login"
       >
     </div>
@@ -39,7 +44,7 @@
         登入
       </button>
     </div>
-  </div>
+  </form>
 </template>
 
 <script>

@@ -33,10 +33,12 @@ const GetRecentLineTaskList = [
  * @this {Ptt}
  */
 function recieveComments () {
+  const data = this.recieveData
+  this.live.reconcile(data, this.readRequest)
   this.endTask()
   this.msg.PostMessage('alert', { type: 2, msg: '文章讀取完成。' })
-  this.msg.PostMessage('newComment', this.recieveData)
-  if (reportMode) console.log(this.recieveData)
+  this.msg.PostMessage('newComment', data)
+  if (reportMode) console.log(data)
 }
 /**
  * @this {Ptt}
@@ -67,6 +69,7 @@ export default function (data) {
   this.recieveData = new RecieveData()
   this.recieveData.board = data.board
   this.recieveData.key = data.key
+  this.readRequest = { startLine: this.postData.endLine, wantsLive: false }
   if (!this.postData.samePost)GotoMain.apply(this)
   if (data.recent) {
     this.addTask(RunHandler, GetRecentLineTaskList)

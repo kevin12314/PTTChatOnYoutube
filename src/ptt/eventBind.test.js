@@ -18,6 +18,8 @@ const sandbox = {
   PttFrame: () => ({}),
   PttCommand: () => ({}),
   PttRandomInsert () {},
+  PttLive: () => ({ isActive: () => false }),
+  LeaveLive () {},
   PostData: {},
   RecieveData: function () {},
   Login () {},
@@ -88,3 +90,41 @@ assert.strictEqual(started.length, 5)
 assert.strictEqual(started[4].data.key, '/G')
 assert.strictEqual(ptt.pendingSearch, null)
 console.log('busy search queue and Ptt unlock integration tests passed')
+
+// Live mode: background polls are redundant; anything else leaves it first.
+let liveActive = true
+ptt.live = { isActive: () => liveActive }
+ptt.unlock()
+ptt.msg.getCommentByAnySearch({ ...search('/G'), background: true })
+assert.strictEqual(started.length, 5, 'Live mode already delivers the comments')
+assert.strictEqual(ptt.state.lock, false)
+ptt.msg.setNewcomment('推文')
+assert.deepStrictEqual(started.slice(5).map(s => s.event), [sandbox.LeaveLive, sandbox.SetComment])
+ptt.unlock()
+liveActive = false
+ptt.msg.getCommentByAnySearch(search('/H'))
+assert.strictEqual(started[7].event, sandbox.GetCommentByAnySearch, 'No leaving step outside live mode')
+
+// The leaving step quits once and waits for a recognized screen.
+const leaveBox = {
+  reportMode: false,
+  FrameState: { unknown: -1, board: 2, otherPageofPost: 4, live: 7 },
+  RunHandler () {}
+}
+vm.runInNewContext(load('src/ptt/Tasks/LeaveLive.js'), leaveBox)
+const calls = []
+const leaving = {
+  state: { frame: 7 },
+  live: { stop: () => calls.push('stop'), quit: () => calls.push('q') },
+  addTask: (fn, list) => { leaving.list = list },
+  endTask: () => calls.push('end')
+}
+leaveBox.LeaveLive.call(leaving)
+assert.deepStrictEqual(calls, ['stop', 'q', 'end'])
+const outOfLive = leaving.list[1]
+// The article still shown right after 'v' is not the exit.
+for (const [frame, pass] of [[4, false], [7, false], [-1, false], [2, true]]) {
+  leaving.state.frame = frame
+  assert.strictEqual(outOfLive.call(leaving).pass, pass)
+}
+console.log('live leaving tests passed')

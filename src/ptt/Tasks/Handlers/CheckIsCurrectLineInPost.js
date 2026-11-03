@@ -11,6 +11,19 @@ function gotoline () {
   this.insertText(this.postData.endLine + '.\n')
 }
 
+// The article ends before the last read line: an edit shortened it, so that
+// line number no longer locates any comment. Read the whole article again.
+const FIRST_COMMENT_LINE = 3
+function readFromTop () {
+  this.postData.endLine = FIRST_COMMENT_LINE
+  if (this.readRequest) {
+    this.readRequest.anchorOk = false
+    this.readRequest.fromTop = true
+  }
+  this.msg.PostMessage('alert', { type: 1, msg: '文章內容已變動，重新載入全部推文，可能出現重複推文。' })
+  gotoline.apply(this)
+}
+
 /**
  * @typedef {import("../../PttController/Ptt").Ptt} Ptt
  * @this {Ptt}
@@ -28,6 +41,8 @@ export default function CheckIsCurrectLineInPost () {
     if (showAllLog)console.log('CheckIsCurrectLineInPost targetLine', targetLine)
     if (targetLine < 1 || targetLine > 23) {
       res.pass = false
+      const atEnd = this.match(/瀏覽 第 \d+\/\d+ 頁 \(100%\)/)
+      if (atEnd && +lineResult[2] < this.postData.endLine) res.callback = readFromTop
     }
   } else {
     if (reportMode) {

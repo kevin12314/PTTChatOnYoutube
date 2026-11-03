@@ -9,7 +9,8 @@ export const FrameState = Object.freeze({
   board: 2,
   firstPageofPost: 3,
   otherPageofPost: 4,
-  boardInfo: 6
+  boardInfo: 6,
+  live: 7
 })
 /**
  * @typedef {Object} PttState

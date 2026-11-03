@@ -43,8 +43,15 @@ export function PttAutoCommand () {
       // Re-reading one article 10 times in a row now asks to enter live mode.
       // Unanswered, the keys that follow (e.g. "Sqr") land in the article.
       { reg: /要直接進入實況模式看新推文嗎/, input: 'n\n' },
-      // Live mode ignores every key except q.
-      { reg: / 實況中 \d{2}:\d{2} \[\+\d+\]/, input: 'q' },
+      {
+        // Live mode not followed by PttLive ignores every key except q.
+        reg: / 實況中 \d{2,}:\d{2} \[\+\d+\]/,
+        input: '',
+        callback: () => {
+          this.live.quit()
+          return ThisFrame.skip
+        }
+      },
       {
         // Uppercase S in an article now selects a board. Clear the stray name
         // and cancel; a prompt over a board list may still be our own input.

@@ -1,6 +1,10 @@
 
 <template>
-  <div class="container ptt-comment-composer">
+  <form
+    class="container ptt-comment-composer"
+    autocomplete="off"
+    @submit.prevent
+  >
     <div :class="className">
       <div class="col">
         <input
@@ -31,7 +35,7 @@
         </button>
       </div>
     </div>
-  </div>
+  </form>
 </template>
 
 <script>
