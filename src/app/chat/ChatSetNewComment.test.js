@@ -15,6 +15,7 @@ const ctx = {
   placeholder: '',
   getEnableSetNewComment: true,
   setNewComment: '',
+  isBusy: false,
   pttState: 1,
   post: { gettedpost: true },
   $store: { dispatch: (...args) => sent.push(args) }
@@ -59,3 +60,24 @@ ctx.commenttext = ''
 input.props.onKeydown(event)
 assert.strictEqual(sent[1][0], 'Alert')
 console.log('Comment Enter and IME tests passed')
+
+// While PTT posts the segments of a long text, the button says so and a
+// second send is refused instead of being dropped by the busy PTT side.
+const buttonText = () => render.call(ctx, ctx, []).children[0].children[1].children[0].children[0].children
+assert.strictEqual(buttonText().trim(), '推文')
+// PTT reports posting through the message poster.
+const composer = { msg: {}, isPosting: false }
+component.mounted.call(composer)
+composer.msg.commentPosting({ active: true })
+assert.strictEqual(composer.isPosting, true)
+composer.msg.commentPosting({ active: false })
+assert.strictEqual(composer.isPosting, false)
+assert.strictEqual(component.computed.isBusy.call({ setNewComment: '', isPosting: true }), true)
+assert.strictEqual(component.computed.isBusy.call({ setNewComment: '', isPosting: false }), false)
+ctx.isBusy = true
+assert.strictEqual(buttonText().trim(), '推文中...')
+sent.length = 0
+ctx.commenttext = '第二則'
+input.props.onKeydown(event)
+assert.strictEqual(JSON.stringify(sent), JSON.stringify([['Alert', { type: 1, msg: '推文中，請稍候。' }]]))
+console.log('Comment posting state tests passed')

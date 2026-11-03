@@ -21,13 +21,18 @@ vm.runInNewContext([
   'Tasks/Handlers/SetNewComment', 'MessagePosterData/RecieveData', 'Tasks/SetComment'
 ].map(load).join('\n'), sandbox)
 
+// A comment holds 24 full-width characters; the rest is the next segment.
+const longText = '長'.repeat(24) + '下一段'
 for (const scenario of [
   { page: '01', prompt: '您覺得這篇文章 1.值得推薦 2.給它噓聲 3.只加註解 [1]', text: '\n測試推文\n' },
+  { page: '02', prompt: '您覺得這篇文章 1.值得推薦 2.給它噓聲 3.只加註解 [1]', text: '\n' + '長'.repeat(24) + '\n', pushtext: longText },
+  { page: '01', prompt: '◆ 抱歉，禁止推薦', text: '\nrG', rejected: true, pushtext: longText },
   { page: '02', prompt: '作者本人, 使用註解', text: '測試推文\n' },
   { page: '01', prompt: '時間太近, 使用註解', text: '測試推文\n' },
   { page: '02', prompt: '◆ 抱歉，禁止推薦', text: '\nrG', rejected: true }
 ]) {
-  const { page, prompt, text, rejected } = scenario
+  const { page, prompt, text, rejected, pushtext } = scenario
+  const posted = pushtext ? '長'.repeat(24) : '測試推文'
   const inputs = []
   const queue = []
   const messages = []
@@ -58,18 +63,32 @@ for (const scenario of [
     if (ptt.frame.update()) ptt.command.execute()
   }
   ptt.state.screen = [' 標題 原討論串', '目前顯示: 第 ' + page + ' 頁 瀏覽 第 2 頁 (100%)']
-  sandbox.SetComment.call(ptt, '測試推文')
+  sandbox.SetComment.call(ptt, pushtext || '測試推文')
   assert.deepStrictEqual(inputs, ['%'])
   // Posting redraws can hide the original title and article footer.
   update(prompt)
   assert.deepStrictEqual(inputs, ['%', text], 'Posting must not rerun navigation on a dialog')
   if (!rejected) {
-    update('testuser: 測試推文   確定[y/N]:')
+    update('testuser: ' + posted + '   確定[y/N]:')
     assert.deepStrictEqual(inputs, ['%', text, 'y\nr'])
   }
   update(' 標題 原討論串\n目前顯示: 第 ' + page + ' 頁 瀏覽 第 2 頁 (100%)')
+  assert.strictEqual(messages.find(message => message.name === 'commentedText').data.commentedText, rejected ? '' : posted)
+  assert.deepStrictEqual(messages.filter(message => message.name === 'commentPosting').map(message => message.data.active), [true])
+  if (pushtext && !rejected) {
+    // The next segment starts from the article shown again, without a re-read.
+    assert.strictEqual(fetched, false, 'Re-read only after the last segment')
+    assert.deepStrictEqual(inputs.slice(-1), ['%'])
+    assert.strictEqual(ptt.postData.commentText, '下一段')
+    assert.strictEqual(ptt.postData.pushSegment, 2)
+    update('您覺得這篇文章 1.值得推薦 2.給它噓聲 3.只加註解 [1]')
+    update('testuser: 下一段   確定[y/N]:')
+    update(' 標題 原討論串\n目前顯示: 第 ' + page + ' 頁 瀏覽 第 2 頁 (100%)')
+    assert.deepStrictEqual(inputs.slice(-3), ['%', '\n下一段\n', 'y\nr'])
+  }
+  // A refusal ends the chain at once.
   assert.strictEqual(fetched, true, 'Resume fetching only after posting completes')
-  assert.strictEqual(messages.find(message => message.name === 'commentedText').data.commentedText, rejected ? '' : '測試推文')
+  assert.ok(!queue.some(task => task.fn === sandbox.SetComment), 'No segment is left queued')
   assert.ok(!inputs.includes('qq'), 'No posting dialog may send article-exit keys')
 }
 console.log('posting navigation isolation tests passed')

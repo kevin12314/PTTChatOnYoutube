@@ -285,7 +285,16 @@ export function PttLive () {
       recover()
       return true
     }
-    if (live.phase === 'off' || ptt.state.lock) return false
+    if (live.phase === 'off') return false
+    if (ptt.state.lock) {
+      // A task waiting on the live screen (between comment segments) still
+      // lets new comments through; the task itself runs on this update too.
+      if (live.phase === 'active' && ptt.state.frame === FrameState.live) {
+        const screen = readScreen()
+        if (screen) follow(screen)
+      }
+      return false
+    }
     if (ptt.match(serviceDownReg)) {
       fail('實況服務暫時無法使用，暫時改回定時更新推文。')
       return false // let the auto command dismiss the message

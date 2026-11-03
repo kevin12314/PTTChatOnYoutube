@@ -228,3 +228,75 @@ const CANCEL = '\b'.repeat(60) + '\n'
   assert.ok(messages.some(x => x.m === 'liveState' && x.d.active === false))
   console.log('live comment stuck recovery tests passed')
 }
+
+// Long text: each segment waits for the previous one, spaced out in live mode.
+const confirmRow = text => 'testuser: ' + text + '   確定[y/N]:'
+const typeRow = '您覺得這篇文章 1.值得推薦 2.給它噓聲 3.只加註解 [1]? '
+function postSegment (ptt, text, rows, count) {
+  ptt.show(ptt.rows, typeRow)
+  ptt.show(ptt.rows, confirmRow(text))
+  ptt.rows = [...rows, comment('testuser', text.slice(0, 10), 3)]
+  ptt.show(ptt.rows, status(count))
+}
+{
+  const { ptt, inputs, messages } = setup()
+  const first = '長'.repeat(24)
+  post(ptt, first + '下一段')
+  const start = now
+  postSegment(ptt, first, ptt.rows, 1)
+  assert.deepStrictEqual(inputs, ['X', '\n' + first + '\n', 'y\n'])
+  assert.strictEqual(ptt.state.lock, true, 'The next segment is on its way')
+  // Comments keep arriving while waiting between segments.
+  now += 1000
+  ptt.rows = [...ptt.rows, comment('other', '等待時', 3)]
+  ptt.show(ptt.rows, status(2))
+  assert.deepStrictEqual(inputs.slice(3), [], 'Wait before the next segment')
+  const whileWaiting = messages.filter(x => x.m === 'newComment').flatMap(x => x.d.comments).map(c => c.id.trim())
+  assert.ok(whileWaiting.includes('other'), 'Delivered during the wait, not after the chain')
+  now += 1000
+  ptt.show(ptt.rows, status(2))
+  assert.deepStrictEqual(inputs.slice(3), ['X'])
+  assert.ok(now - start >= 1500)
+  postSegment(ptt, '下一段', ptt.rows, 3)
+  assert.deepStrictEqual(inputs.slice(3), ['X', '\n下一段\n', 'y\n'])
+  assert.strictEqual(ptt.state.lock, false, 'Done after the last segment')
+  assert.deepStrictEqual(messages.filter(x => x.m === 'commentedText').map(x => x.d.commentedText), [first, '下一段'])
+  now += 1000
+  ptt.show(ptt.rows, status(3))
+  const delivered = messages.filter(x => x.m === 'newComment').flatMap(x => x.d.comments).map(c => c.id.trim())
+  assert.deepStrictEqual(delivered, ['testuser', 'other', 'testuser'], 'Following went on during the chain')
+  assert.strictEqual(ptt.live.phase, 'active')
+  console.log('live long comment tests passed')
+}
+
+// A refusal ends the chain; the rest stays in the composer.
+{
+  const { ptt, inputs, messages } = setup()
+  const first = '長'.repeat(24)
+  post(ptt, first + '下一段')
+  postSegment(ptt, first, ptt.rows, 1)
+  now += 2000
+  ptt.show(ptt.rows, status(1))
+  ptt.show(ptt.rows, '本板禁止快速連續推文，請再等 5 秒                    請按任意鍵繼續')
+  ptt.show(ptt.rows, status(1))
+  assert.strictEqual(inputs.filter(x => x === 'X').length, 2)
+  assert.strictEqual(ptt.state.lock, false)
+  assert.deepStrictEqual(messages.filter(x => x.m === 'commentedText').map(x => x.d.commentedText), [first])
+  console.log('live long comment refusal tests passed')
+}
+
+// No segment limit: the whole text goes out.
+{
+  const { ptt, inputs, messages } = setup()
+  const segment = '段'.repeat(24)
+  post(ptt, segment.repeat(7))
+  for (let i = 1; i <= 7; i++) {
+    postSegment(ptt, segment, ptt.rows, i)
+    now += 2000
+    ptt.show(ptt.rows, status(i))
+  }
+  assert.strictEqual(inputs.filter(x => x === 'X').length, 7)
+  assert.strictEqual(ptt.state.lock, false)
+  assert.strictEqual(messages.filter(x => x.m === 'commentedText').length, 7)
+  console.log('live long comment tests without a segment limit passed')
+}

@@ -144,3 +144,12 @@ ptt.unlock()
 drain()
 assert.strictEqual(started[started.length - 1].data.key, '/I')
 console.log('live recovery gating tests passed')
+
+// The composer shows 推文中 until the lock ends every segment and re-read.
+const postedStates = []
+ptt.msg.PostMessage = (m, d) => { if (m === 'commentPosting') postedStates.push(d.active) }
+ptt.postData.posting = true
+ptt.unlock()
+ptt.unlock()
+assert.deepStrictEqual(postedStates, [false], 'Reported once when posting ends')
+console.log('comment posting state tests passed')

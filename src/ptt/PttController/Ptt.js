@@ -113,6 +113,11 @@ export function Ptt (msg) {
     this.command.cmd = null
     clearInterval(this.PttAliveInterval)
     this.PttAliveInterval = undefined
+    // All segments of a comment, and the re-reads between them, ran in one lock.
+    if (this.postData.posting) {
+      this.postData.posting = false
+      this.msg.PostMessage('commentPosting', { active: false })
+    }
     // Finish the current response and all nested endTask calls before switching.
     if (this.pendingSearch) {
       window.setTimeout(() => this.flushPendingSearch(), 0)

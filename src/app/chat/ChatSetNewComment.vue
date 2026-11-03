@@ -26,10 +26,10 @@
           type="button"
           @click="$_ChatSetNewComment_setComment()"
         >
-          <div v-if="setNewComment !== ''">
+          <div v-if="isBusy">
             推文中...
           </div>
-          <div v-if="setNewComment === ''">
+          <div v-else>
             推文
           </div>
         </button>
@@ -44,13 +44,18 @@ export default {
   inject: ['msg', 'isStream'],
   data () {
     return {
-      commenttext: ''
+      commenttext: '',
+      // PTT is still posting, including the segments of a long text.
+      isPosting: false
     }
   },
   computed: {
     placeholder: function () {
       if (this.getEnableSetNewComment) return '輸入文字以推文...'
       else return '請到連線設定開啟測試版推文功能'
+    },
+    isBusy: function () {
+      return this.setNewComment !== '' || this.isPosting
     },
     className: function () {
       const classes = ['row', 'my-2', 'align-items-center']
@@ -66,6 +71,7 @@ export default {
   },
   mounted () {
     this.msg.commentedText = data => this.$_ChatSetNewComment_removeCommentedText(data.commentedText)
+    this.msg.commentPosting = data => { this.isPosting = data.active }
   },
   methods: {
     onCommentEnter (event) {
@@ -77,7 +83,8 @@ export default {
     },
     $_ChatSetNewComment_setComment: function () {
       const result = /.+/.exec(this.commenttext)
-      if (!result) this.$store.dispatch('Alert', { type: 0, msg: '請輸入文字。' })
+      if (this.isBusy) this.$store.dispatch('Alert', { type: 1, msg: '推文中，請稍候。' })
+      else if (!result) this.$store.dispatch('Alert', { type: 0, msg: '請輸入文字。' })
       else if (this.pttState < 1) this.$store.dispatch('Alert', { type: 0, msg: 'PTT尚未登入，請先登入。' })
       else if (!this.post.gettedpost) this.$store.dispatch('Alert', { type: 0, msg: '尚未獲取文章，請先獲取文章。' })
       else {
