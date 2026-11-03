@@ -40,6 +40,22 @@ export function PttAutoCommand () {
         }
       },
       { reg: /動畫播放中\.\.\./, input: 'q' },
+      // Re-reading one article 10 times in a row now asks to enter live mode.
+      // Unanswered, the keys that follow (e.g. "Sqr") land in the article.
+      { reg: /要直接進入實況模式看新推文嗎/, input: 'n\n' },
+      // Live mode ignores every key except q.
+      { reg: / 實況中 \d{2}:\d{2} \[\+\d+\]/, input: 'q' },
+      {
+        // Uppercase S in an article now selects a board. Clear the stray name
+        // and cancel; a prompt over a board list may still be our own input.
+        reg: /請輸入看板名稱/,
+        input: '',
+        callback: () => {
+          if (!this.match(/瀏覽 第 .+ 頁/)) return ThisFrame.notSkip
+          this.insertText('\b'.repeat(20) + '\n')
+          return ThisFrame.skip
+        }
+      },
       {
         reg: /系統過載, 請稍後再來\.\.\./,
         input: '',
