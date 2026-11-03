@@ -42,6 +42,7 @@ for (const scenario of [
     msg: { PostMessage: (name, data) => messages.push({ name, data }) },
     match (regex) { return new RegExp(regex).exec(this.state.screen.join('\n')) },
     insertText: text => inputs.push(text),
+    live: { canPost: () => false },
     addTask (fn, ...args) { queue.push({ fn, args }) },
     endTask () {
       const task = queue.shift()

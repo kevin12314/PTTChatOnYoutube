@@ -26,7 +26,8 @@ export default function eventBind () {
 function bindEvent (event, data) {
   const isSearch = event === GetCommentByAID || event === GetCommentByAnySearch
   if (isSearch && data.background && this.pendingSearch) return
-  if (this.state.lock) {
+  // A timed-out comment from live mode may still have a prompt open.
+  if (this.state.lock || this.live.isRecovering()) {
     if (isSearch && !data.background) {
       this.pendingSearch = { event, data: { ...data } }
       this.msg.PostMessage('alert', { type: 1, msg: '已收到搜尋，將於目前操作完成後切換文章。' })
@@ -37,6 +38,7 @@ function bindEvent (event, data) {
   if (isSearch && data.background && this.live.isActive()) return
   if (isSearch && !data.background) this.pendingSearch = null
   this.lock()
-  if (this.live.isActive()) this.addTask(LeaveLive)
+  // Comments can be posted from live mode itself.
+  if (this.live.isActive() && !(event === SetComment && this.live.canPost())) this.addTask(LeaveLive)
   this.addTask(event, data)
 }

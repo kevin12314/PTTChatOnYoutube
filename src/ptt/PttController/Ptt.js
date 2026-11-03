@@ -98,6 +98,8 @@ export function Ptt (msg) {
     this.pendingSearch = null
     this.taskManager.reset()
     this.unlock()
+    // A timed-out comment from live mode takes the lock again to cancel it.
+    this.live.abortPost()
   }
   this.lock = () => {
     if (reportMode) console.log('Ptt lock')

@@ -4,6 +4,8 @@ import CheckIsInBoard from './Handlers/CheckIsInBoard.js'
 import CheckIsCurrectPost from './Handlers/CheckIsCurrectPost'
 import CheckIsInsideTitleInPost from './Handlers/CheckIsInsideTitleInPost.js'
 import SetNewComment from './Handlers/SetNewComment.js'
+import LiveSetNewComment from './Handlers/LiveSetNewComment.js'
+import LeaveLive from './LeaveLive'
 import RecieveData from '../MessagePosterData/RecieveData.js'
 import GetCommentByAnySearch from './GetCommentByAnySearch'
 
@@ -31,10 +33,30 @@ function recieveNewComment () {
   this.addTask(GetCommentByAnySearch, { board: this.postData.board, key: this.postData.key })
 }
 /**
+ * Live mode shows our comment like any other, so there is nothing to re-read.
+ * @this {Ptt}
+ */
+function recieveLiveComment () {
+  const fallback = this.postData.liveStep === 'fallback'
+  this.live.endPost(!fallback)
+  if (fallback) {
+    this.msg.PostMessage('alert', { type: 1, msg: '無法在實況模式中推文，改為離開實況後推文。' })
+    this.addTask(LeaveLive)
+    this.addTask(SetComment, this.postData.livePushText)
+    return
+  }
+  // Announced once the live screen is back; a timeout before that leaves the result unknown.
+  if (this.recieveData.commentedText) {
+    this.msg.PostMessage('alert', { type: 2, msg: '推文成功。' })
+    this.msg.PostMessage('commentedText', this.recieveData)
+  }
+}
+/**
  * @typedef {import("../PttController/Ptt").Ptt} Ptt
  * @this {Ptt}
  */
 export default function SetComment (pushtext) {
+  const originalText = pushtext
   let allowedchar = 24
   let addedtext = ''
   let trytime = 7
@@ -55,6 +77,14 @@ export default function SetComment (pushtext) {
   this.postData.commentText = addedtext
   this.postData.TrySetNewComment = 0
   this.recieveData = new RecieveData()
-  this.addTask(RunHandler, setCommentTaskList, startPosting)
+  if (this.live.canPost()) {
+    this.postData.liveStep = 'open'
+    this.postData.liveAnswered = null
+    this.postData.livePushText = originalText
+    this.live.beginPost()
+    this.addTask(RunHandler, [LiveSetNewComment], recieveLiveComment)
+  } else {
+    this.addTask(RunHandler, setCommentTaskList, startPosting)
+  }
   this.endTask()
 }

@@ -29,6 +29,8 @@ export function PttAutoCommand () {
         reg: /按任意鍵繼續/,
         input: '',
         callback: () => {
+          // A refusal while posting from live mode is reported by its handler.
+          if (this.live && this.live.phase === 'posting') return ThisFrame.notSkip
           const reg = /(◆ 此文章無內容|找不到這個文章代碼\(AID\)，可能是文章已消失，或是你找錯看板了|這一篇文章值|◆ 本文已過長, 禁止快速連續推文|◆ 對不起，您的文章或推文間隔太近囉！|《.+》看板設定|◆ 抱歉[,，] *禁止推薦)/
           const result = this.match(reg)
           if (result) {
@@ -48,6 +50,8 @@ export function PttAutoCommand () {
         reg: / 實況中 \d{2,}:\d{2} \[\+\d+\]/,
         input: '',
         callback: () => {
+          // Posting from live mode keeps the live screen.
+          if (this.live.isActive()) return ThisFrame.notSkip
           this.live.quit()
           return ThisFrame.skip
         }

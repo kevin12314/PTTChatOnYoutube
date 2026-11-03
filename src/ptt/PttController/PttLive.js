@@ -16,6 +16,12 @@ const MIN_OVERLAP_ROWS = 3
 const BACKOFF_BASE = 60 * 1000
 const BACKOFF_MAX = 10 * 60 * 1000
 const STABLE_SESSION = 2 * 60 * 1000
+// Every comment prompt (type key, text, confirm, notices) ends on an empty
+// answer, and live mode ignores both keys; the board list does not.
+const CANCEL_KEYS = '\b'.repeat(60) + '\n'
+const CANCEL_INTERVAL = 1500
+const CANCEL_TRIES = 3
+const CANCEL_TIMEOUT = 10 * 1000
 
 /**
  * Finds the rows added since the last screen. Rows scroll up by some shift; the
@@ -61,7 +67,7 @@ function sameComment (a, b) {
 export function PttLive () {
   const ptt = this
   const live = {
-    phase: 'off', // off | entering | active
+    phase: 'off', // off | entering | active | posting | cancelling | stuck
     target: null, // { board, key, title, date, baseEndLine }
     // Comments delivered while live, kept until a re-read from baseEndLine
     // tells which of its comments are already shown.
@@ -77,7 +83,10 @@ export function PttLive () {
     baseCount: 0,
     rowsSeen: 0,
     mismatchSince: 0,
-    warned: false
+    warned: false,
+    postDisabled: false, // X did not open a prompt in this article
+    cancel: null, // { tries, lastAt, timer } while cancelling a timed-out comment
+    postAnswered: false // the timed-out comment was already confirmed with 'y'
   }
 
   function setPhase (phase) {
@@ -199,6 +208,55 @@ export function PttLive () {
 
   live.isActive = () => live.phase !== 'off'
 
+  /** @returns {boolean} whether a timed-out comment still owns the screen */
+  live.isRecovering = () => live.phase === 'cancelling' || live.phase === 'stuck'
+
+  function finishCancel (outcome) {
+    window.clearTimeout(live.cancel && live.cancel.timer)
+    live.cancel = null
+    // After 'y' the comment was probably posted; saying it was cancelled
+    // would invite posting it twice.
+    const result = live.postAnswered
+      ? '推文結果未確認，請先確認聊天室是否出現這則推文再決定是否重送'
+      : '已取消這則推文'
+    if (outcome === 'live') {
+      live.phase = 'active'
+      live.mismatchSince = 0
+      ptt.msg.PostMessage('alert', { type: 1, msg: '推文逾時，' + result + '；文字仍保留在輸入框。' })
+    } else if (outcome === 'left') {
+      setPhase('off')
+      ptt.msg.PostMessage('alert', { type: 1, msg: '推文逾時並離開實況，' + result + '；文字仍保留在輸入框。' })
+    } else {
+      // Not confirmed: send nothing more, and let nothing start, until the
+      // screen shows live mode or a board again.
+      live.phase = 'stuck'
+      ptt.msg.PostMessage('alert', { type: 0, msg: '推文逾時，無法確認 PTT 畫面狀態，請到「PTT畫面」分頁手動處理' + (live.postAnswered ? '；推文結果未確認' : '') + '；文字仍保留在輸入框。' })
+    }
+    // Also runs a search that waited for the screen.
+    ptt.unlock()
+  }
+
+  // The prompt may still be waiting for input: cancel it before anything else
+  // reaches the screen, and resume only once a known screen is back.
+  function recover () {
+    ptt.match(liveStatusReg)
+    const rows = ptt.state.screen
+    const last = rows.length ? rows[rows.length - 1] : ''
+    const frame = ptt.state.frame
+    if (liveStatusReg.test(last)) return finishCancel('live')
+    if (frame === FrameState.board || frame === FrameState.main ||
+      frame === FrameState.firstPageofPost || frame === FrameState.otherPageofPost) {
+      return finishCancel('left')
+    }
+    if (live.phase === 'stuck') return
+    const cancel = live.cancel
+    if (Date.now() - cancel.lastAt < CANCEL_INTERVAL) return
+    if (cancel.tries >= CANCEL_TRIES) return finishCancel('stuck')
+    cancel.tries++
+    cancel.lastAt = Date.now()
+    ptt.insertText(CANCEL_KEYS)
+  }
+
   /**
    * Whether a re-read starting after the confirmed line still finds that line
    * where it was. An edit moving lines makes the line number useless.
@@ -223,6 +281,10 @@ export function PttLive () {
 
   /** @returns {boolean} whether this screen belongs to live mode */
   live.onUpdate = () => {
+    if (live.isRecovering()) {
+      recover()
+      return true
+    }
     if (live.phase === 'off' || ptt.state.lock) return false
     if (ptt.match(serviceDownReg)) {
       fail('實況服務暫時無法使用，暫時改回定時更新推文。')
@@ -246,7 +308,10 @@ export function PttLive () {
     if (ptt.state.lock || ptt.pendingSearch || ptt.taskManager.taskList.length > 0) return
     const inPost = ptt.state.frame === FrameState.firstPageofPost || ptt.state.frame === FrameState.otherPageofPost
     if (!inPost || !ptt.match(/瀏覽 第 \d+\/\d+ 頁 \(100%\)/)) return
-    if (!live.target || live.target.board !== data.board || live.target.key !== data.key) live.warned = false
+    if (!live.target || live.target.board !== data.board || live.target.key !== data.key) {
+      live.warned = false
+      live.postDisabled = false
+    }
     live.target = {
       board: data.board,
       key: data.key,
@@ -264,6 +329,36 @@ export function PttLive () {
       if (live.phase === 'entering') fail('無法進入實況模式，暫時改回定時更新推文。')
     }, ENTER_TIMEOUT)
     ptt.insertText('v')
+  }
+
+  live.canPost = () => live.phase === 'active' && !live.postDisabled
+
+  // Prompts cover the screen while posting; PTT restores it afterwards and
+  // then prints the comments queued meanwhile, so following resumes from the
+  // screen as it was before.
+  live.beginPost = () => {
+    if (live.phase === 'active') live.phase = 'posting'
+  }
+
+  /** @param {boolean} ok false when live mode cannot comment here */
+  live.endPost = ok => {
+    if (live.phase !== 'posting') return
+    live.phase = 'active'
+    live.mismatchSince = 0
+    if (!ok) live.postDisabled = true
+  }
+
+  /** The posting task timed out; called after the tasks were cleared. */
+  live.abortPost = () => {
+    if (live.phase !== 'posting') return
+    live.phase = 'cancelling'
+    live.cancel = { tries: 0, lastAt: 0, timer: null }
+    live.postAnswered = ptt.postData.liveStep === 'confirmed'
+    ptt.lock() // keep other tasks off the prompt until it is cancelled
+    live.cancel.timer = window.setTimeout(() => {
+      if (live.phase === 'cancelling') finishCancel('stuck')
+    }, CANCEL_TIMEOUT)
+    recover()
   }
 
   /** A task needs the screen: stop following, then leave with quit(). */

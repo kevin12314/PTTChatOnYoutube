@@ -18,7 +18,7 @@ const sandbox = {
   PttFrame: () => ({}),
   PttCommand: () => ({}),
   PttRandomInsert () {},
-  PttLive: () => ({ isActive: () => false }),
+  PttLive: () => ({ isActive: () => false, isRecovering: () => false, abortPost () {} }),
   LeaveLive () {},
   PostData: {},
   RecieveData: function () {},
@@ -93,7 +93,7 @@ console.log('busy search queue and Ptt unlock integration tests passed')
 
 // Live mode: background polls are redundant; anything else leaves it first.
 let liveActive = true
-ptt.live = { isActive: () => liveActive }
+ptt.live = { isActive: () => liveActive, isRecovering: () => false, canPost: () => false, abortPost () {} }
 ptt.unlock()
 ptt.msg.getCommentByAnySearch({ ...search('/G'), background: true })
 assert.strictEqual(started.length, 5, 'Live mode already delivers the comments')
@@ -128,3 +128,19 @@ for (const [frame, pass] of [[4, false], [7, false], [-1, false], [2, true]]) {
   assert.strictEqual(outOfLive.call(leaving).pass, pass)
 }
 console.log('live leaving tests passed')
+
+// A timed-out live comment may still have a prompt open: tasks wait for it.
+let recovering = true
+ptt.live = { isActive: () => true, isRecovering: () => recovering, canPost: () => false, abortPost () {} }
+ptt.state.lock = false
+ptt.pendingSearch = null
+const before = started.length
+ptt.msg.setNewcomment('推文')
+ptt.msg.getCommentByAnySearch(search('/I'))
+assert.strictEqual(started.length, before, 'Nothing starts while recovering')
+assert.strictEqual(ptt.pendingSearch.data.key, '/I', 'A user search waits for the screen')
+recovering = false
+ptt.unlock()
+drain()
+assert.strictEqual(started[started.length - 1].data.key, '/I')
+console.log('live recovery gating tests passed')

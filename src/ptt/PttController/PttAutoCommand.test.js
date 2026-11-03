@@ -14,7 +14,7 @@ const ptt = {
   msg: { PostMessage () {} },
   match: pattern => screen.split('\n').map(row => pattern.exec(row)).find(Boolean),
   insertText: text => inputs.push(text),
-  live: { quit: () => inputs.push('q') }
+  live: { quit: () => inputs.push('q'), isActive: () => false }
 }
 ptt.autoCommand = sandbox.PttAutoCommand.call(ptt)
 

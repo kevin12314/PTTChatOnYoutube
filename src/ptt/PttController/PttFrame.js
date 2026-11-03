@@ -49,6 +49,11 @@ export function PttFrame () {
         this.match(/您覺得這篇文章|(.+?): (.+?) +確定\[y\/N]:|時間太近, 使用|作者本人, 使用|◆ 抱歉[,，] *禁止推薦|◆ 本文已過長, 禁止快速連續推文|◆ 對不起，您的文章或推文間隔太近囉！/)) {
         return true
       }
+      // Commenting from live mode draws the same prompts over its status bar.
+      if (this.state.frame === FrameState.live && this.live && this.live.phase === 'posting' &&
+        this.match(/您覺得這篇文章|確定\[y\/N]:|時間太近, 使用|作者本人|要使用小天使匿名推文嗎|按任意鍵繼續/)) {
+        return true
+      }
       // A partial redraw or an unrelated menu must not inherit the old state.
       this.state.frame = FrameState.unknown
       return false
