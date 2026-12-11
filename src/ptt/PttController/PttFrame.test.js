@@ -163,6 +163,7 @@ vm.runInNewContext([
   'src/ptt/PttController/PttLive.js',
   'src/ptt/MessagePosterData/PostData.js',
   'src/ptt/Tasks/HandlerRunner.js',
+  'src/ptt/Tasks/Handlers/CheckIsInBoard.js',
   'src/ptt/Tasks/Handlers/CheckIsCurrectPost.js',
   'src/ptt/eventBind.js'
 ].map(load).join('\n'), sandbox)
@@ -312,3 +313,52 @@ screen = '請輸入代號，或以 guest 參觀，或以 new 註冊'
 update()
 assert.strictEqual(session.state.connection, true, 'The fresh login prompt recovers the existing iframe')
 console.log('Terminal disconnect over a stale live canvas tests passed')
+
+// Both issue #1 inputs go through the same board verification task.
+const lolBoardInfo = ' 看板設定與管理  [唯讀檢視]\n名稱: LoL  板主: samhou6/cornsoup/rainnawind\n看板資訊(1:27)管理紀錄 (PgUp)上頁'
+for (const [key, info, articleKeys] of [
+  ['/Champ', lolBoardInfo, [['/', false], ['Champ\n', false], ['r', true]]],
+  ['#1grD8U7e', lolBoardInfo, [['#1grD8U7e\nr', true]]],
+  ['#1grD8U7e', '【《LoL》看板設定】', [['#1grD8U7e\nr', true]]]
+]) {
+  titleSearchInputs.length = 0
+  session.postData.reset()
+  session.postData.board = 'lol'
+  session.postData.key = key
+  session.lock()
+  session.command.set(sandbox.RunHandler, [sandbox.CheckIsInBoard, sandbox.CheckIsCurrectPost])
+  screen = boardList
+  update()
+  screen = info
+  update()
+  assert.strictEqual(session.state.frame, 6)
+  assert.strictEqual(session.postData.isCurrectboard, true)
+  screen = boardList
+  update()
+  if (key === '/Champ') {
+    screen = titlePrompt
+    update()
+    screen = searchResults
+    update()
+  }
+  assert.deepStrictEqual(titleSearchInputs, [['i', false], ['q', false], ...articleKeys])
+  session.unlock()
+}
+
+// A visible board name is enough, even when the moderator text is shortened.
+session.postData.reset()
+session.postData.board = 'LoL'
+screen = '【板主:】看板《LoL》\n' + boardList
+update()
+assert.strictEqual(sandbox.CheckIsInBoard.call(session).pass, true)
+
+// Settings from a different board must never authorize an article read.
+titleSearchInputs.length = 0
+screen = lolBoardInfo.replace('名稱: LoL', '名稱: C_Chat')
+update()
+sandbox.CheckIsInBoard.call(session).callback.call(session)
+screen = boardList
+update()
+sandbox.CheckIsInBoard.call(session).callback.call(session)
+assert.deepStrictEqual(titleSearchInputs, [['q', false], ['sLoL\n', false]])
+console.log('LoL title and AID navigation through board settings tests passed')

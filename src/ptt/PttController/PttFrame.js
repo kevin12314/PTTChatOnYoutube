@@ -26,7 +26,7 @@ export function PttFrame () {
       { reg: / 實況中 \d{2,}:\d{2} \[\+\d+\]/, state: FrameState.live },
       { reg: loginPrompt, state: FrameState.login },
       { reg: mainMenu, state: FrameState.main },
-      { reg: /《.+》看板設定/, state: FrameState.boardInfo },
+      { reg: /^\s*(?:看板設定與管理\s*\[|(?:【\s*)?《[\w-]+》看板設定)/, state: FrameState.boardInfo },
       { reg: /^\[←\]離開 \[→\]閱讀/, state: FrameState.board },
       { reg: /^\[→\]閱讀\s+\[z\]精華區\s+\[Tab\]文摘/, state: FrameState.board },
       { reg: titleSearchResults, state: FrameState.board },

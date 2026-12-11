@@ -1,8 +1,8 @@
 export const PostData = {
   /** @type {string} */
   board: '',
-  /** @type {Boolean} */
-  isCurrectboard: false,
+  /** @type {boolean|null} Whether the current board is verified, or null if unchecked. */
+  isCurrectboard: null,
   /** @type {string} */
   key: '',
   /** @type {string} */
@@ -30,7 +30,7 @@ export const PostData = {
   },
   reset: function () {
     this.board = ''
-    this.isCurrectboard = false
+    this.isCurrectboard = null
     this.key = ''
     this.outsideTitle = ''
     this.insideTitle = ''
