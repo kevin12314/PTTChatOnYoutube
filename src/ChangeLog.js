@@ -18,6 +18,9 @@ export default function ChangeLog () {
     const changeLogInfo = {}
 
     changeLogInfo.v_4_7 = new Info()
+    changeLogInfo.v_4_7.版本.push('4.7.1：修正單一標題關鍵字搜尋。等 PTT 顯示搜尋結果後直接開啟最新符合的文章，並顯示查無文章或搜尋服務異常的訊息。')
+    changeLogInfo.v_4_7.版本.push('4.7.1：PTT 回報程式異常並斷線時，立即停止操作並清除登入狀態。搜尋期間斷線會在 log 顯示當時的步驟。')
+    changeLogInfo.v_4_7.版本.push('4.7.1：「重啟 PTT」會顯示重啟進度與結果。PTT 在登入前回報人數過多或系統過載時，會提示稍後再重啟。')
     changeLogInfo.v_4_7.版本.push('4.7.0：直播自動更新推文改用 PTT 實況模式，讀完文章後會進入實況模式即時接收新推文，不再每 3.1 秒重新讀取文章。實況服務無法使用時會暫時改回定時更新。')
     changeLogInfo.v_4_7.版本.push('4.7.0：實況模式中可以直接推文，自己的推文會隨實況即時顯示。')
     changeLogInfo.v_4_7.版本.push('4.7.0：推文期間（包含長推文的所有分段）推文按鈕會顯示「推文中...」，期間再次推文會提示稍候。')

@@ -3,6 +3,7 @@ import GetCommentByAID from './Tasks/GetCommentByAID'
 import GetCommentByAnySearch from './Tasks/GetCommentByAnySearch'
 import SetComment from './Tasks/SetComment'
 import LeaveLive from './Tasks/LeaveLive'
+import { FrameState } from './PttController/PttState'
 /**
  * @typedef {import("./PttController/Ptt").Ptt} Ptt
  * @this {Ptt}
@@ -24,6 +25,7 @@ export default function eventBind () {
  * @this {Ptt}
  */
 function bindEvent (event, data) {
+  if (this.state.connection === false && (event !== Login || this.state.frame === FrameState.serverFull)) return
   const isSearch = event === GetCommentByAID || event === GetCommentByAnySearch
   if (isSearch && data.background && this.pendingSearch) return
   // A timed-out comment from live mode may still have a prompt open.

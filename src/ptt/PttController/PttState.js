@@ -4,6 +4,8 @@
  */
 export const FrameState = Object.freeze({
   unknown: -1,
+  serverFull: -2,
+  restarting: -3,
   login: 0,
   main: 1,
   board: 2,
@@ -21,7 +23,6 @@ export const FrameState = Object.freeze({
  * @property {number} lastUpdateTime
  * @property {FrameState} frame
  * @property {string[]} screen
- * @property {boolean} serverfull
  * @property {number} reconnectTime
  * @property {boolean} deleteOtherConnection
  * @property {boolean} tabInBackGround
@@ -41,7 +42,6 @@ export function PttState () {
     lastUpdateTime: 0, // 自動 最後更新時間
     frame: 0, // 自動 PTT頁面狀態 0未登入畫面 1主畫面 2看板畫面 3文章畫面第一頁 4文章畫面其他頁
     screen: [], // 自動 畫面資料
-    serverfull: false,
     reconnectTime: 10,
     deleteOtherConnection: false,
     isInsertedText: '',

@@ -1,5 +1,10 @@
 import { FrameState } from './PttState'
 
+const loginPrompt = /請輸入代號，或以 guest 參觀，或以 new 註冊/
+const mainMenu = /上方為使用者心情點播留言區|【 精華公佈欄 】/
+const titleSearchResults = /^\s*系列文章\s+\(/
+const serverFull = /^\s*(由於人數過多|系統過載)\s*[,，]\s*請(?:您)?稍(?:候|後)再來/
+
 /**
  * @typedef Filter
  * @property {Object} reg
@@ -14,18 +19,37 @@ import { FrameState } from './PttState'
 export function PttFrame () {
   return {
     postedFrame: undefined,
+    titleSearchPrompt: /^\s*搜尋標題\s*[:：]/,
+    titleSearchResults,
     filters: [
       // Live mode keeps the article's last page above its own status bar.
       { reg: / 實況中 \d{2,}:\d{2} \[\+\d+\]/, state: FrameState.live },
-      { reg: /請輸入代號，或以 guest 參觀，或以 new 註冊/, state: FrameState.login },
-      { reg: /上方為使用者心情點播留言區|【 精華公佈欄 】/, state: FrameState.main },
+      { reg: loginPrompt, state: FrameState.login },
+      { reg: mainMenu, state: FrameState.main },
       { reg: /《.+》看板設定/, state: FrameState.boardInfo },
       { reg: /^\[←\]離開 \[→\]閱讀/, state: FrameState.board },
       { reg: /^\[→\]閱讀\s+\[z\]精華區\s+\[Tab\]文摘/, state: FrameState.board },
+      { reg: titleSearchResults, state: FrameState.board },
       { reg: /目前顯示: 第 01/, state: FrameState.firstPageofPost },
       { reg: /目前顯示: 第/, state: FrameState.otherPageofPost }
     ],
     update: () => {
+      if (this.state.connection === false) {
+        // The disconnected terminal can retain the old main menu until login.
+        if (!this.match(loginPrompt)) return false
+        this.state.connection = true
+      } else if (!this.state.login && this.match(serverFull)) {
+        this.disconnect(FrameState.serverFull)
+        return false
+      } else if (this.match(/^程式異常\s*[,，]\s*立刻斷線[.。]/) &&
+        this.match(/^請洽\s*PttBug\s*板詳述問題發生經過[.。]/) && this.match(mainMenu)) {
+        this.disconnect()
+        return false
+      }
+      if (this.titleSearch === 'prompt' && this.match(this.frame.titleSearchPrompt)) {
+        this.state.frame = FrameState.board
+        return true
+      }
       for (let i = 0; i < this.frame.filters.length; i++) {
         const filter = this.frame.filters[i]
         const result = this.match(filter.reg)

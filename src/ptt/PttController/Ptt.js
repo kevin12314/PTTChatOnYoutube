@@ -1,4 +1,4 @@
-import { PttState } from './PttState.js'
+import { FrameState, PttState } from './PttState.js'
 import { PttMatch } from './PttMatch.js'
 import { PttTaskManager } from './PttTaskManager.js'
 import { PttAutoCommand } from './PttAutoCommand.js'
@@ -25,6 +25,7 @@ export function Ptt (msg) {
   this.window = window // 自動
   this.articleReadTimer = null
   this.lastArticleReadTime = null
+  this.titleSearch = null
 
   /** @type {PttState} */
   this.state = PttState()
@@ -101,6 +102,29 @@ export function Ptt (msg) {
     // A timed-out comment from live mode takes the lock again to cancel it.
     this.live.abortPost()
   }
+  this.disconnect = (frame = FrameState.login) => {
+    const searchSteps = {
+      board: '返回文章列表',
+      prompt: '開啟標題搜尋',
+      results: '等待標題搜尋結果',
+      article: '開啟搜尋結果中的文章'
+    }
+    const step = searchSteps[this.titleSearch]
+    this.state.connection = false
+    this.state.login = false
+    this.state.frame = frame
+    this.frame.postedFrame = frame
+    this.live.disconnect()
+    this.removeAllTasks()
+    this.postData.reset()
+    this.msg.PostMessage('pttState', frame)
+    if (frame === FrameState.serverFull) {
+      this.msg.PostMessage('alert', { type: 0, msg: 'PTT 目前連線額滿或系統過載，請稍後再重啟。' })
+      return
+    }
+    const detail = step ? '進行「' + step + '」時，' : ''
+    this.msg.PostMessage('alert', { type: 0, msg: detail + 'PTT 回報「程式異常，立刻斷線」。請重新連線並登入後再搜尋。' })
+  }
   this.lock = () => {
     if (reportMode) console.log('Ptt lock')
     this.state.lock = true
@@ -108,6 +132,7 @@ export function Ptt (msg) {
   this.unlock = () => {
     if (reportMode) console.log('Ptt unlock')
     this.state.lock = false
+    this.titleSearch = null
     window.clearTimeout(this.articleReadTimer)
     this.articleReadTimer = null
     this.command.cmd = null

@@ -49,6 +49,7 @@
 
 <script>
 import { GenerateCryptKey } from 'src/library'
+import { FrameState } from 'src/ptt/PttController/PttState'
 
 export default {
   inject: ['msg'],
@@ -136,6 +137,9 @@ export default {
       } else if (this.pttState > 0) {
         this.debugLogin('blocked:alreadyLoggedIn', { pttState: this.pttState })
         this.$store.dispatch('Alert', { type: 0, msg: '已經登入，請勿重複登入。' })
+        return
+      } else if (this.pttState === FrameState.serverFull) {
+        this.$store.dispatch('Alert', { type: 0, msg: 'PTT 目前連線額滿或系統過載，請稍後再重啟。' })
         return
       } else if (!this.msg.pttReady) {
         this.waitPttReadyThenLogin()

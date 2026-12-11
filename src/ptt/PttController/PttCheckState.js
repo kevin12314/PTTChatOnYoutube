@@ -9,7 +9,6 @@ function Reconnect () {
   if (disconnectBtn) {
     disconnectBtn.click()
     this.state.login = false
-    this.state.serverfull = false
     this.state.screenUpdated = false
     this.state.frame = FrameState.login
     this.state.reconnectTime--
@@ -36,18 +35,8 @@ export function checkPttAlive () {
 /**
  * @this {Ptt}
  */
-function checkServerFull () {
-  if (this.state.serverfull) { this.msg.PostMessage('alert', { type: 0, msg: '系統過載, 請稍後再來...' }) }
-  return this.state.serverfull
-}
-
-/**
- * @this {Ptt}
- */
-export function PttCheckState (fn, ...args) {
+export function PttCheckState () {
+  if (this.state.frame === FrameState.serverFull) return false
   Reconnect.apply(this)
-  if (!checkServerFull.apply(this)) {
-    return true
-  }
-  return false
+  return true
 }

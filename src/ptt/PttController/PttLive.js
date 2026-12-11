@@ -373,6 +373,12 @@ export function PttLive () {
   /** A task needs the screen: stop following, then leave with quit(). */
   live.stop = () => setPhase('off')
 
+  live.disconnect = () => {
+    window.clearTimeout(live.cancel && live.cancel.timer)
+    live.cancel = null
+    setPhase('off')
+  }
+
   live.quit = () => {
     if (Date.now() - live.lastQuit < QUIT_INTERVAL) return
     live.lastQuit = Date.now()

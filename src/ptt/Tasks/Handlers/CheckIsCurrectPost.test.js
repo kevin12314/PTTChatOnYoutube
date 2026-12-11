@@ -10,8 +10,7 @@ vm.runInNewContext(source, sandbox)
 for (const [key, expected] of [
   ['#1XJWja3B', '#1XJWja3B\nr'],
   ['#1abc_-23', '#1abc_-23\nr'],
-  ['/本日直播單\nZ20', 'NPP/本日直播單\nZ20\nSqr'],
-  ['/本日直播單', 'NPP/本日直播單\nSqr']
+  ['/本日直播單\nZ20', 'NPP/本日直播單\nZ20\nSqr']
 ]) {
   const sent = []
   const context = { state: { frame: 2 }, postData: { key }, insertText: text => sent.push(text) }

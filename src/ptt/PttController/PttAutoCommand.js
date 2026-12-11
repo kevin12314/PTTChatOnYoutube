@@ -67,21 +67,6 @@ export function PttAutoCommand () {
           return ThisFrame.skip
         }
       },
-      {
-        reg: /系統過載, 請稍後再來\.\.\./,
-        input: '',
-        callback: () => {
-          this.state.serverfull = true
-          if (this.state.lock) {
-            this.taskManager.reset()
-            this.msg.PostMessage('alert', {
-              type: 0,
-              msg: '系統過載, 請稍後再來...'
-            })
-            return ThisFrame.skip
-          }
-        }
-      },
       { reg: /大富翁 排行榜|發表次數排行榜/, input: 'q' },
       { reg: /本日十大熱門話題/, input: 'q' },
       { reg: /本週五十大熱門話題/, input: 'q' },

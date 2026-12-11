@@ -6,12 +6,27 @@ import { bindTerminalUpdates } from './terminalAdapter.js'
  */
 export function InitPTT (messagePoster) {
   const ptt = new Ptt(messagePoster)
+  let dismissingSearchFailure = false
   function OnUpdate () {
     if (reportMode) console.log('===OnUpdate start===')
     if (showAllLog) console.log('Ptt.clearScreen()')
     ptt.clearScreen()
     if (showAllLog) console.log('Ptt.frame.update()')
     const recognizedFrame = ptt.frame.update()
+    if (ptt.state.connection === false) return
+    if (ptt.titleSearch === 'results' || dismissingSearchFailure) {
+      const failure = ptt.match(/^\s*(?:◆\s*)?(找不到符合條件的文章。|搜尋服務異常，請稍候再試。)/)
+      if (failure) {
+        if (dismissingSearchFailure) return
+        dismissingSearchFailure = true
+        messagePoster.PostMessage('alert', { type: 0, msg: failure[1] })
+        ptt.removeAllTasks()
+        ptt.postData.reset()
+        ptt.insertText('\n')
+        return
+      }
+      dismissingSearchFailure = false
+    }
     // A terminal repaint must not advance handlers before a deferred read.
     if (ptt.articleReadTimer !== null) return
     // While waiting in live mode no task runs; new comments come from the screen.
@@ -32,7 +47,6 @@ export function InitPTT (messagePoster) {
       messagePoster.PostMessage('pttReady', { href: window.location.href })
     }
     ptt.state.lastUpdateTime = Date.now()
-    ptt.state.serverfull = false
     OnUpdate()
   })
 }
