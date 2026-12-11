@@ -22,11 +22,14 @@
       <label for="PTTpw">PTT密碼</label>
       <input
         id="PTTpw"
+        ref="password"
         v-model.lazy="pw"
         type="password"
         class="form-control"
         placeholder="PTT密碼"
         autocomplete="current-password"
+        @focus="onPasswordFocus"
+        @blur="onPasswordBlur"
         @keyup.13="login"
       >
     </div>
@@ -37,6 +40,7 @@
       >&nbsp;</label>
       <button
         id="PTTlogin"
+        ref="loginButton"
         class="btn ptt-btnoutline w-100"
         type="button"
         @click.self="login()"
@@ -59,7 +63,10 @@ export default {
       pw: '',
       cryptkey: GenerateCryptKey(),
       pendingLoginTimer: null,
-      pendingLoginRetryCount: 0
+      pendingLoginRetryCount: 0,
+      passwordFocusPending: false,
+      passwordFocusTimer: null,
+      temporaryTextInput: null
     }
   },
   computed: {
@@ -67,8 +74,63 @@ export default {
   },
   beforeUnmount () {
     this.clearPendingLogin()
+    clearTimeout(this.passwordFocusTimer)
+    this.temporaryTextInput?.remove()
   },
   methods: {
+    onPasswordFocus () {
+      clearTimeout(this.passwordFocusTimer)
+      this.passwordFocusTimer = null
+      this.temporaryTextInput?.remove()
+      this.temporaryTextInput = null
+      const { userAgent } = navigator
+      this.passwordFocusPending = /Macintosh/.test(userAgent) && /\bEdg\//.test(userAgent)
+    },
+    onPasswordBlur (event) {
+      if (event.relatedTarget !== this.$refs.loginButton) this.schedulePasswordFocusRelease()
+    },
+    schedulePasswordFocusRelease () {
+      if (!this.passwordFocusPending) return
+      clearTimeout(this.passwordFocusTimer)
+      this.passwordFocusTimer = setTimeout(() => {
+        this.passwordFocusTimer = null
+        this.passwordFocusPending = false
+        const active = document.activeElement
+        if (!document.hasFocus() || this.temporaryTextInput ||
+          active?.matches('input, textarea, select') || active?.isContentEditable) return
+
+        // macOS Edge may retain secure input after the password field loses
+        // focus. Give Chromium a separate, empty text input before blurring.
+        const input = document.createElement('input')
+        input.type = 'text'
+        input.tabIndex = -1
+        input.autocomplete = 'off'
+        input.setAttribute('aria-label', 'PTT 登入焦點')
+        input.addEventListener('beforeinput', event => event.preventDefault())
+        Object.assign(input.style, {
+          position: 'fixed',
+          left: '0',
+          top: '0',
+          width: '1px',
+          height: '1px',
+          opacity: '0',
+          pointerEvents: 'none'
+        })
+        this.temporaryTextInput = input
+        document.body.appendChild(input)
+        input.focus({ preventScroll: true })
+        this.passwordFocusTimer = setTimeout(() => {
+          this.passwordFocusTimer = null
+          this.temporaryTextInput = null
+          const stillFocused = document.activeElement === input
+          if (stillFocused) input.blur()
+          input.remove()
+          if (stillFocused && document.hasFocus() && active !== document.body && active?.isConnected) {
+            active.focus({ preventScroll: true })
+          }
+        }, 80)
+      }, 0)
+    },
     debugLogin: function (stage, payload) {
       console.log('[PTTChatOnYT][Login]', stage, payload || {})
     },
@@ -123,6 +185,10 @@ export default {
       }, 250)
     },
     login: function () {
+      if (this.passwordFocusPending) {
+        if (document.activeElement === this.$refs.password) this.$refs.password.blur()
+        this.schedulePasswordFocusRelease()
+      }
       this.syncHolodexTargetWindow()
       this.debugLogin('click', { hasId: this.id !== '', hasPassword: this.pw !== '', ownerorigin: this.msg.ownerorigin, targetorigin: this.msg.targetorigin, hasTargetWindow: !!this.msg.targetWindow, pttReady: this.msg.pttReady, pttState: this.pttState })
 
