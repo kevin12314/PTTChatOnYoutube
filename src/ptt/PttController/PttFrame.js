@@ -33,17 +33,23 @@ export function PttFrame () {
       { reg: /目前顯示: 第 01/, state: FrameState.firstPageofPost },
       { reg: /目前顯示: 第/, state: FrameState.otherPageofPost }
     ],
-    update: () => {
+    update: (disconnected = false) => {
+      if (!this.state.login && this.state.frame !== FrameState.serverFull && this.match(serverFull)) {
+        this.disconnect(FrameState.serverFull)
+        return false
+      }
+      if (disconnected && this.state.connection === false) return false
       if (this.state.connection === false) {
         // The disconnected terminal can retain the old main menu until login.
         if (!this.match(loginPrompt)) return false
         this.state.connection = true
-      } else if (!this.state.login && this.match(serverFull)) {
-        this.disconnect(FrameState.serverFull)
-        return false
       } else if (this.match(/^程式異常\s*[,，]\s*立刻斷線[.。]/) &&
         this.match(/^請洽\s*PttBug\s*板詳述問題發生經過[.。]/) && this.match(mainMenu)) {
         this.disconnect()
+        return false
+      }
+      if (disconnected) {
+        this.disconnect(FrameState.login, 'PTT 連線已中斷。')
         return false
       }
       if (this.titleSearch === 'prompt' && this.match(this.frame.titleSearchPrompt)) {

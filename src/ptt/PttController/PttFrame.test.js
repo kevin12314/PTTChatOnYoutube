@@ -287,3 +287,28 @@ for (const refusal of ['由於人數過多，請您稍後再來。', '系統過�
   assert.strictEqual(session.state.connection, true)
 }
 console.log('PTT capacity refusal tests passed')
+
+// Another client can close the socket without changing the canvas.
+session.state.login = true
+session.live.phase = 'active'
+screen = ' 實況中 00:34 [+0]'
+session.state.frame = 7
+session.frame.postedFrame = 7
+const beforeDisconnect = notifications.length
+update(true)
+update()
+assert.strictEqual(session.state.login, false)
+assert.strictEqual(session.state.frame, 0)
+assert.strictEqual(session.live.phase, 'off')
+assert.deepStrictEqual(notifications.slice(beforeDisconnect).map(({ name }) => name), ['liveState', 'pttState', 'alert'])
+assert.match(notifications.at(-1).data.msg, /連線已中斷/)
+
+let reconnects = 0
+sandbox.document.querySelector = () => ({ click () { reconnects++ } })
+assert.strictEqual(sandbox.PttCheckState.call(session), true)
+assert.strictEqual(reconnects, 1)
+assert.strictEqual(session.state.screenUpdated, false)
+screen = '請輸入代號，或以 guest 參觀，或以 new 註冊'
+update()
+assert.strictEqual(session.state.connection, true, 'The fresh login prompt recovers the existing iframe')
+console.log('Terminal disconnect over a stale live canvas tests passed')

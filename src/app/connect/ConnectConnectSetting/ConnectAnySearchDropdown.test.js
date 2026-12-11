@@ -34,5 +34,15 @@ for (const page of [{}, { pttDataLayer: [] }, { pttDataLayer: { push () { throw 
     assert.strictEqual(message.data.key, item.slice(item.indexOf(',') + 1))
     assert.strictEqual(message.data.recent, 200)
   }
+  // The host retains this post across a terminal restart.
+  context.post = { board: 'C_Chat', key: '/間直播單', lastEndLine: 479 }
+  for (const isStream of [true, false]) {
+    context.isStream = isStream
+    context.$_connectAnySearchDropdown_onClickDropdownItem('C_Chat,/間直播單')
+    const { data } = sent.pop()
+    assert.strictEqual(data.startLine, 479)
+    assert.strictEqual(data.live, isStream, 'Resume live mode only for a live video')
+    assert.strictEqual(data.recent, undefined)
+  }
 }
 console.log('Recent search sends commands even when analytics is unavailable or blocked')

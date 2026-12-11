@@ -11,6 +11,7 @@ export function bindTerminalUpdates (pageWindow, onUpdate) {
   let attached = false
   let backgroundTimer
   let updateTimer = null
+  const onDisconnect = () => onUpdate(true)
   const scheduleUpdate = () => {
     if (updateTimer !== null) return
     // A buffer flush can emit both events. Advance the task only once.
@@ -34,13 +35,14 @@ export function bindTerminalUpdates (pageWindow, onUpdate) {
     }
     app.buf.on('viewUpdate', scheduleUpdate)
     app.buf.on('cursor-move', scheduleUpdate)
+    app.buf.on('term:disconnect', onDisconnect)
     // Hidden iframes suspend requestAnimationFrame, which the terminal uses
     // to flush its buffer. Flush pending data without waiting for a repaint.
     backgroundTimer = pageWindow.setInterval(() => {
       flushPendingTerminalUpdate(app.buf)
     }, 100)
     attached = true
-    onUpdate()
+    onUpdate(app.connectState === 2)
     return true
   }
   const originalLog = pageWindow.console.log
@@ -64,6 +66,7 @@ export function bindTerminalUpdates (pageWindow, onUpdate) {
     if (attached && buf && typeof buf.off === 'function') {
       buf.off('viewUpdate', scheduleUpdate)
       buf.off('cursor-move', scheduleUpdate)
+      buf.off('term:disconnect', onDisconnect)
     }
   }, { once: true })
 }

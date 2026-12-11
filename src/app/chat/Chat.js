@@ -201,6 +201,11 @@ export default {
       'setNewComment'
     ])
   },
+  watch: {
+    pttState (frame) {
+      if (frame <= 0) this.isLive = false
+    }
+  },
   created () {
     if (reportMode) this._allchats = testchat.list// test
     else this._allchats = []

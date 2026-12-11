@@ -9,7 +9,7 @@ function Reconnect () {
   if (disconnectBtn) {
     disconnectBtn.click()
     this.state.login = false
-    this.state.screenUpdated = false
+    this.clearScreen()
     this.state.frame = FrameState.login
     this.state.reconnectTime--
   }

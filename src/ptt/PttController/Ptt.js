@@ -102,7 +102,7 @@ export function Ptt (msg) {
     // A timed-out comment from live mode takes the lock again to cancel it.
     this.live.abortPost()
   }
-  this.disconnect = (frame = FrameState.login) => {
+  this.disconnect = (frame = FrameState.login, reason = 'PTT 回報「程式異常，立刻斷線」。') => {
     const searchSteps = {
       board: '返回文章列表',
       prompt: '開啟標題搜尋',
@@ -123,7 +123,7 @@ export function Ptt (msg) {
       return
     }
     const detail = step ? '進行「' + step + '」時，' : ''
-    this.msg.PostMessage('alert', { type: 0, msg: detail + 'PTT 回報「程式異常，立刻斷線」。請重新連線並登入後再搜尋。' })
+    this.msg.PostMessage('alert', { type: 0, msg: detail + reason + '請按「登入」重新連線。' })
   }
   this.lock = () => {
     if (reportMode) console.log('Ptt lock')

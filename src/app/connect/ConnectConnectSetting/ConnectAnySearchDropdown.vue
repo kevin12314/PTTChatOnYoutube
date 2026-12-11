@@ -192,6 +192,7 @@ export default {
       if (showAllLog)console.log('AnySearch', key, this.post.key, board, this.post.board, this.isStream)
       if (this.post.key === key && this.post.board === board) { // 相同文章取最新推文
         data.startLine = this.post.lastEndLine
+        data.live = this.isStream
         if (reportMode) console.log('AnySearch same post', data)
       } else if (this.isStream) { // 實況取得最近的推文
         data.recent = 200

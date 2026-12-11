@@ -16,7 +16,7 @@ assert.deepStrictEqual(Array.from(readTerminalRows({
   }
 }, { querySelectorAll: () => { throw Error('Canvas must use buffer') } })), rows)
 
-let poll; let cleanup; let pendingUpdate; let updates = 0; let hidden = 0; let disabled = 0; let cleared = 0
+let poll; let cleanup; let pendingUpdate; let updates = 0; let disconnects = 0; let hidden = 0; let disabled = 0; let cleared = 0
 const handlers = {}
 const originalLog = () => {}
 const page = {
@@ -27,7 +27,10 @@ const page = {
   clearTimeout: () => { pendingUpdate = null },
   addEventListener: (event, fn) => { cleanup = fn }
 }
-bindTerminalUpdates(page, () => { updates++ })
+bindTerminalUpdates(page, disconnected => {
+  if (disconnected) disconnects++
+  else updates++
+})
 page.console.log('unrelated')
 assert.strictEqual(updates, 0)
 page.console.log('view update')
@@ -78,10 +81,16 @@ handlers.viewUpdate()
 pendingUpdate()
 assert.strictEqual(updates, 5)
 handlers['cursor-move']()
+handlers['term:disconnect']()
+assert.strictEqual(disconnects, 1, 'Socket closure reaches the controller without a screen repaint')
 cleanup()
 assert.strictEqual(pendingUpdate, null)
 assert.strictEqual(Object.keys(handlers).length, 0)
 assert.strictEqual(page.console.log, originalLog)
+page.app.connectState = 2
+bindTerminalUpdates(page, disconnected => { if (disconnected) disconnects++ })
+assert.strictEqual(disconnects, 2, 'Attaching after the terminal closed must report its state')
+cleanup()
 console.log('terminal adapter tests passed')
 
 // Simulate a hidden iframe: no animation frame callback ever runs.
