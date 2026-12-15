@@ -3,7 +3,7 @@
   <!-- A form of its own: browsers group formless inputs page-wide, so the
        comment box would be offered as the username of this password. -->
   <form
-    class="row mt-3"
+    class="row mt-3 mb-2"
     @submit.prevent
   >
     <div class="col-5">
