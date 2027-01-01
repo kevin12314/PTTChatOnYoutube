@@ -227,7 +227,12 @@ function startTitleSearch (key, initialScreen) {
   update()
 }
 
-startTitleSearch('/間直播單', boardList)
+const archivedBoardList = [
+  '【板主:daniel0527/arrenwu/motw1999/jerry7668】 [希洽] GOTY GTA6   看板《C_Chat》',
+  '[→]閱讀 [z]精華區 [Tab]已封存 [s]選擇看板 [b]進板 [i]看板設定 [^X]課表',
+  '文章列表 (A)發表 (→)閱讀'
+].join('\n')
+startTitleSearch('/間直播單', archivedBoardList)
 update()
 assert.deepStrictEqual(titleSearchInputs, [['/', false]], 'The board repaint cannot type the keyword')
 screen = titlePrompt
@@ -362,3 +367,56 @@ update()
 sandbox.CheckIsInBoard.call(session).callback.call(session)
 assert.deepStrictEqual(titleSearchInputs, [['q', false], ['sLoL\n', false]])
 console.log('LoL title and AID navigation through board settings tests passed')
+
+// "#1XJWja3B (Test)" submitted while C_Chat is idle. No cursor repaint
+// is guaranteed until navigation actually leaves the board.
+sandbox.window.setInterval = () => 1
+sandbox.document.querySelector = () => null
+Object.assign(sandbox, {
+  CheckIsInsideTitleInPost () {}, CheckIsCurrectLineInPost () {}, GetComment () {}, GetRecentLine () {}
+})
+vm.runInNewContext([
+  load('src/ptt/PttController/PttRandomInsert.js'),
+  load('src/ptt/Tasks/LeaveLive.js'),
+  load('src/ptt/Tasks/Handlers/CheckIsLogined.js'),
+  load('src/ptt/Tasks/Handlers/CheckIsEndInPost.js'),
+  load('src/ptt/Tasks/GotoMain.js').replace('function ()', 'function GotoMain ()'),
+  load('src/ptt/Tasks/GetCommentByAnySearch.js').replace('function (data)', 'function GetCommentByAnySearch (data)')
+].join('\n'), sandbox)
+session.randomInsert = sandbox.PttRandomInsert
+session.postData.reset()
+session.state.login = true
+const aidInputs = []
+session.insertText = (text, read = false) => {
+  session.state.isInsertedText = text
+  aidInputs.push([text, read])
+}
+screen = archivedBoardList
+update()
+msg.getCommentByAnySearch({ board: 'Test', key: '#1XJWja3B', startLine: 0 })
+assert.deepStrictEqual(aidInputs, [['q', false]])
+screen = '【 精華公佈欄 】'
+update()
+screen = archivedBoardList.replace('《C_Chat》', '《Test》')
+update()
+assert.deepStrictEqual(aidInputs, [['q', false], ['sTest\n', false], ['#1XJWja3B\nr', true]])
+
+// Leaving LoL live mode can skip the board repaint and land on the main
+// menu. The old board name in its header is not the destination board.
+session.removeAllTasks()
+session.postData.reset()
+session.postData.board = 'LoL'
+session.postData.key = '/Champ'
+session.state.frame = 7
+session.live.phase = 'active'
+sandbox.SetComment = function () {}
+aidInputs.length = 0
+msg.getCommentByAnySearch({ board: 'C_Chat', key: '/間直播單,Z20', recent: 200 })
+assert.deepStrictEqual(aidInputs, [['q', false]])
+screen = '【主功能表】                  批踢踢實業坊               看板《LoL》\n' + main + '\n > (F)avorite 【我的最愛】'
+update()
+assert.deepStrictEqual(aidInputs, [['q', false], ['sC_Chat\n', false]])
+screen = archivedBoardList
+update()
+assert.deepStrictEqual(aidInputs.at(-1), ['NPP/間直播單\nZ20\nSqr', true])
+console.log('LoL live to C_Chat filtered search through main menu tests passed')

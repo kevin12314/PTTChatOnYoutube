@@ -86,6 +86,11 @@ export default function (data) {
   }
   this.addTask(GetCommentByLine)
   this.msg.PostMessage('alert', { type: 1, msg: '文章讀取中。' })
+  // Neither a board nor the main menu is guaranteed to repaint on a cursor key.
+  if (this.state.frame === FrameState.board || this.state.frame === FrameState.main) {
+    this.endTask()
+    return
+  }
   const res = CheckIsEndInPost.apply(this)
   if (res.pass && !(this.state.frame === FrameState.firstPageofPost)) this.insertText('qr', true)
   this.command.set(() => { this.endTask() })

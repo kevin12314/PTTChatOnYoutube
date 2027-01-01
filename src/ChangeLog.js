@@ -18,6 +18,8 @@ export default function ChangeLog () {
     const changeLogInfo = {}
 
     changeLogInfo.v_4_7 = new Info()
+    changeLogInfo.v_4_7.版本.push('4.7.3：支援新版 PTT 看板選單的「[Tab]已封存」，修正使用標題或文章代碼搜尋時卡在文章列表的問題。')
+    changeLogInfo.v_4_7.版本.push('4.7.3：修正離開 PTT 實況模式後，跨板搜尋文章時可能停在主功能表並顯示「Ptt無回應」的問題。')
     changeLogInfo.v_4_7.版本.push('4.7.2：修正 Holodex「連線設定」中「刪除其他重複連線」勾選框與 PTT 帳號欄位重疊的問題。')
     changeLogInfo.v_4_7.版本.push('4.7.1：修正單一標題關鍵字搜尋。等 PTT 顯示搜尋結果後直接開啟最新符合的文章，並顯示查無文章或搜尋服務異常的訊息。')
     changeLogInfo.v_4_7.版本.push('4.7.1：PTT 回報程式異常並斷線時，立即停止操作並清除登入狀態。')

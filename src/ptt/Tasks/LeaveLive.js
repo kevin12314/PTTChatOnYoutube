@@ -1,11 +1,11 @@
 import { FrameState } from '../PttController/PttState'
 import { RunHandler } from './HandlerRunner'
 
-// Leaving live mode ends the pager and redraws the board list. Right after 'v'
-// the article may still be shown, so only the board list confirms the exit;
-// the live auto command repeats q while still live.
+// The board redraw may be skipped on the way to the main menu. An article
+// right after 'v' can still be entering live mode, so keep waiting there.
 function CheckIsOutOfLive () {
-  return { pass: this.state.frame === FrameState.board, callback: () => {} }
+  const frame = this.state.frame
+  return { pass: frame === FrameState.board || frame === FrameState.main, callback: () => {} }
 }
 
 const LeaveLiveTaskList = [
